@@ -63,8 +63,9 @@ function AuthenticatedLayout() {
 	const isV2CloudEnabled = useIsV2CloudEnabled();
 
 	// Local/offline mode: skip auth entirely, use mock org
-	const { data: isLocalMode = false } =
+	const { data: isLocalMode = false, isLoading: isLocalModeLoading } =
 		electronTrpc.auth.getLocalMode.useQuery();
+
 
 	const isSignedIn =
 		env.SKIP_ENV_VALIDATION || isLocalMode || !!session?.user;
@@ -166,6 +167,13 @@ function AuthenticatedLayout() {
 	});
 
 	// Wait for local mode query before deciding redirect
+	if (isLocalModeLoading && !env.SKIP_ENV_VALIDATION && !session?.user) {
+		return (
+			<div className="flex h-screen w-screen items-center justify-center bg-background">
+				<Spinner className="size-8" />
+			</div>
+		);
+	}
 	if (isPending && !hasLocalToken && !env.SKIP_ENV_VALIDATION && !isLocalMode) {
 		return <Navigate to="/sign-in" replace />;
 	}

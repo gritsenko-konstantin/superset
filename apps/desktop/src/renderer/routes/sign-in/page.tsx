@@ -19,9 +19,10 @@ function SignInPage() {
 	const enableLocalMode =
 		electronTrpc.auth.enableLocalMode.useMutation();
 	const { hasLocalToken, isPending, session } = useSessionRecovery();
+	const { data: isLocalMode = false } = electronTrpc.auth.getLocalMode.useQuery();
 
-	// Dev bypass: skip sign-in entirely
-	if (env.SKIP_ENV_VALIDATION) {
+	// Dev bypass or local mode: skip sign-in entirely
+	if (env.SKIP_ENV_VALIDATION || isLocalMode) {
 		return <Navigate to="/workspace" replace />;
 	}
 

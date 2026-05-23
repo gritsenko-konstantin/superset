@@ -90,8 +90,7 @@ export function LocalHostServiceProvider({
 	);
 
 	const value = useMemo<LocalHostServiceContextValue | null>(() => {
-		if (!machineIdData) return null;
-		const machineId = machineIdData.machineId;
+		const machineId = machineIdData?.machineId ?? 'local';
 		const hostServiceStatus: HostServiceAvailabilityStatus =
 			activeConnection?.port != null
 				? "running"
@@ -126,8 +125,6 @@ export function LocalHostServiceProvider({
 		activeOrganizationName,
 		processStatus?.status,
 	]);
-
-	if (!value) return null;
 
 	return (
 		<LocalHostServiceContext.Provider value={value}>
