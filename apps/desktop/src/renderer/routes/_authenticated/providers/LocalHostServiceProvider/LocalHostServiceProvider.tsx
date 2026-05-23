@@ -35,7 +35,11 @@ export function LocalHostServiceProvider({
 	const { mutate: startHostService } =
 		electronTrpc.hostServiceCoordinator.start.useMutation();
 
-	const activeOrganizationId = env.SKIP_ENV_VALIDATION
+	// Check local mode
+	const { data: isLocalMode = false } =
+		electronTrpc.auth.getLocalMode.useQuery();
+
+	const activeOrganizationId = env.SKIP_ENV_VALIDATION || isLocalMode
 		? MOCK_ORG_ID
 		: (session?.session?.activeOrganizationId ?? null);
 
@@ -50,10 +54,12 @@ export function LocalHostServiceProvider({
 	);
 
 	useEffect(() => {
+		// In local mode, skip host-service startup (requires cloud auth)
+		if (isLocalMode) return;
 		for (const organizationId of organizationIds) {
 			startHostService({ organizationId });
 		}
-	}, [organizationIds, startHostService]);
+	}, [organizationIds, startHostService, isLocalMode]);
 
 	const { data: machineIdData } = electronTrpc.device.getMachineId.useQuery(
 		undefined,

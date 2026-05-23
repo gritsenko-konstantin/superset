@@ -16,6 +16,8 @@ export const Route = createFileRoute("/sign-in/")({
 
 function SignInPage() {
 	const signInMutation = electronTrpc.auth.signIn.useMutation();
+	const enableLocalMode =
+		electronTrpc.auth.enableLocalMode.useMutation();
 	const { hasLocalToken, isPending, session } = useSessionRecovery();
 
 	// Dev bypass: skip sign-in entirely
@@ -41,6 +43,18 @@ function SignInPage() {
 		track("auth_started", { provider });
 		signInMutation.mutate({ provider });
 	};
+
+	const handleLocalMode = () => {
+		track("local_mode_enabled");
+		enableLocalMode.mutate(undefined, {
+			onSuccess: () => {
+				// Navigate away — layout will pick up local mode on next render
+				window.location.href = "/";
+			},
+		});
+	};
+
+	const isBusy = signInMutation.isPending || enableLocalMode.isPending;
 
 	return (
 		<div className="flex flex-col h-full w-full bg-background">
@@ -69,7 +83,7 @@ function SignInPage() {
 							size="lg"
 							onClick={() => signIn("github")}
 							className="w-full gap-3"
-							disabled={signInMutation.isPending}
+							disabled={isBusy}
 						>
 							<FaGithub className="size-5" />
 							Continue with GitHub
@@ -80,14 +94,42 @@ function SignInPage() {
 							size="lg"
 							onClick={() => signIn("google")}
 							className="w-full gap-3"
-							disabled={signInMutation.isPending}
+							disabled={isBusy}
 						>
 							<FcGoogle className="size-5" />
 							Continue with Google
 						</Button>
 					</div>
 
-					<p className="mt-8 text-xs text-muted-foreground/70 text-center max-w-xs">
+					<div className="relative w-full max-w-xs my-6">
+						<div className="absolute inset-0 flex items-center">
+							<span className="w-full border-t" />
+						</div>
+						<div className="relative flex justify-center text-xs uppercase">
+							<span className="bg-background px-2 text-muted-foreground">
+								or
+							</span>
+						</div>
+					</div>
+
+					<div className="w-full max-w-xs">
+						<Button
+							variant="ghost"
+							size="lg"
+							onClick={handleLocalMode}
+							className="w-full"
+							disabled={isBusy}
+						>
+							Continue without account
+						</Button>
+						<p className="mt-2 text-xs text-muted-foreground/60 text-center">
+							Local mode: terminals, editor, and git work offline.
+							Cloud features (tasks, automations, AI chat) require an
+							account.
+						</p>
+					</div>
+
+					<p className="mt-6 text-xs text-muted-foreground/70 text-center max-w-xs">
 						By signing in, you agree to our{" "}
 						<a
 							href={COMPANY.TERMS_URL}
@@ -106,6 +148,7 @@ function SignInPage() {
 						>
 							Privacy Policy
 						</a>
+						.
 					</p>
 				</div>
 			</div>

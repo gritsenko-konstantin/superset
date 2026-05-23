@@ -38,6 +38,11 @@ export const NOTIFICATION_EVENTS = {
 // Development/testing mock values (used when SKIP_ENV_VALIDATION is set)
 export const MOCK_ORG_ID = "mock-org-id";
 
+// Local/offline mode — allows using the desktop app without cloud auth.
+// When a file with this name exists in SUPERSET_HOME_DIR, the auth screen
+// is skipped and cloud-dependent features degrade gracefully.
+export const LOCAL_MODE_FILENAME = "local-mode";
+
 // Terminal defaults
 export const DEFAULT_TERMINAL_SCROLLBACK = 5000;
 

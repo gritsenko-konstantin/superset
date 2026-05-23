@@ -12,6 +12,9 @@ import { z } from "zod";
 import { publicProcedure, router } from "../..";
 import {
 	authEvents,
+	disableLocalMode,
+	enableLocalMode,
+	isLocalMode,
 	loadToken,
 	saveToken,
 	stateStore,
@@ -47,23 +50,28 @@ export const createAuthRouter = () => {
 		 * Does NOT emit on subscribe - use getStoredToken for initial hydration.
 		 */
 		onTokenChanged: publicProcedure.subscription(() => {
-			return observable<{ token: string; expiresAt: string } | null>((emit) => {
-				const handleSaved = (data: { token: string; expiresAt: string }) => {
-					emit.next(data);
-				};
+			return observable<{ token: string; expiresAt: string } | null>(
+				(emit) => {
+					const handleSaved = (data: {
+						token: string;
+						expiresAt: string;
+					}) => {
+						emit.next(data);
+					};
 
-				const handleCleared = () => {
-					emit.next(null);
-				};
+					const handleCleared = () => {
+						emit.next(null);
+					};
 
-				authEvents.on("token-saved", handleSaved);
-				authEvents.on("token-cleared", handleCleared);
+					authEvents.on("token-saved", handleSaved);
+					authEvents.on("token-cleared", handleCleared);
 
-				return () => {
-					authEvents.off("token-saved", handleSaved);
-					authEvents.off("token-cleared", handleCleared);
-				};
-			});
+					return () => {
+						authEvents.off("token-saved", handleSaved);
+						authEvents.off("token-cleared", handleCleared);
+					};
+				},
+			);
 		}),
 
 		/**
@@ -110,8 +118,35 @@ export const createAuthRouter = () => {
 
 		signOut: publicProcedure.mutation(async () => {
 			getHostServiceCoordinator().stopAll();
+			await disableLocalMode();
 			await fs.unlink(TOKEN_FILE).catch(() => {});
 			authEvents.emit("token-cleared");
+			return { success: true };
+		}),
+
+		// ── Local/offline mode ────────────────────────────────────────────
+
+		/**
+		 * Check if local mode is active. Used by the renderer to decide
+		 * whether to show the sign-in screen or proceed without auth.
+		 */
+		getLocalMode: publicProcedure.query(() => isLocalMode()),
+
+		/**
+		 * Activate local/offline mode. Creates a marker file and clears
+		 * any stored cloud auth token.
+		 */
+		enableLocalMode: publicProcedure.mutation(async () => {
+			await enableLocalMode();
+			return { success: true };
+		}),
+
+		/**
+		 * Deactivate local/offline mode. Removes the marker file.
+		 * Usually called as part of signOut.
+		 */
+		disableLocalMode: publicProcedure.mutation(async () => {
+			await disableLocalMode();
 			return { success: true };
 		}),
 	});

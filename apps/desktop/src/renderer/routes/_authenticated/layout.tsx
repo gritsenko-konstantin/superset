@@ -62,10 +62,16 @@ function AuthenticatedLayout() {
 	const shownWorkspaceInitWarningsRef = useRef(new Set<string>());
 	const isV2CloudEnabled = useIsV2CloudEnabled();
 
-	const isSignedIn = env.SKIP_ENV_VALIDATION || !!session?.user;
-	const activeOrganizationId = env.SKIP_ENV_VALIDATION
-		? MOCK_ORG_ID
-		: session?.session?.activeOrganizationId;
+	// Local/offline mode: skip auth entirely, use mock org
+	const { data: isLocalMode = false } =
+		electronTrpc.auth.getLocalMode.useQuery();
+
+	const isSignedIn =
+		env.SKIP_ENV_VALIDATION || isLocalMode || !!session?.user;
+	const activeOrganizationId =
+		env.SKIP_ENV_VALIDATION || isLocalMode
+			? MOCK_ORG_ID
+			: session?.session?.activeOrganizationId;
 
 	useAgentHookListener();
 	useUpdateListener();
@@ -159,12 +165,14 @@ function AuthenticatedLayout() {
 		},
 	});
 
-	if (isPending && !hasLocalToken && !env.SKIP_ENV_VALIDATION) {
+	// Wait for local mode query before deciding redirect
+	if (isPending && !hasLocalToken && !env.SKIP_ENV_VALIDATION && !isLocalMode) {
 		return <Navigate to="/sign-in" replace />;
 	}
 	if (
 		(isPending || (isRefetching && !session?.user && hasLocalToken)) &&
-		!env.SKIP_ENV_VALIDATION
+		!env.SKIP_ENV_VALIDATION &&
+		!isLocalMode
 	) {
 		return (
 			<div className="flex h-screen w-screen items-center justify-center bg-background">
@@ -173,7 +181,7 @@ function AuthenticatedLayout() {
 		);
 	}
 
-	if (!isSignedIn && hasLocalToken && !isOnline) {
+	if (!isSignedIn && hasLocalToken && !isOnline && !isLocalMode) {
 		return (
 			<div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background">
 				<HiOutlineWifi className="size-12 text-muted-foreground" />
@@ -194,11 +202,13 @@ function AuthenticatedLayout() {
 		return <Navigate to="/sign-in" replace />;
 	}
 
-	if (!activeOrganizationId) {
+	// In local mode, skip the create-organization and onboarding screens
+	if (!isLocalMode && !activeOrganizationId) {
 		return <Navigate to="/create-organization" replace />;
 	}
 
 	if (
+		!isLocalMode &&
 		session?.user &&
 		!session.user.onboardedAt &&
 		!location.pathname.startsWith("/onboarding")

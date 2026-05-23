@@ -9,6 +9,7 @@ import {
 } from "react";
 import { env } from "renderer/env.renderer";
 import { authClient } from "renderer/lib/auth-client";
+import { electronTrpc } from "renderer/lib/electron-trpc";
 import { MOCK_ORG_ID } from "shared/constants";
 import { getCollections, preloadCollections } from "./collections";
 
@@ -33,9 +34,15 @@ export function preloadActiveOrganizationCollections(
 export function CollectionsProvider({ children }: { children: ReactNode }) {
 	const { data: session, refetch: refetchSession } = authClient.useSession();
 	const [isSwitching, setIsSwitching] = useState(false);
-	const activeOrganizationId = env.SKIP_ENV_VALIDATION
-		? MOCK_ORG_ID
-		: session?.session?.activeOrganizationId;
+
+	// Check local mode — if active, use MOCK_ORG_ID without requiring auth
+	const { data: isLocalMode = false } =
+		electronTrpc.auth.getLocalMode.useQuery();
+
+	const activeOrganizationId =
+		env.SKIP_ENV_VALIDATION || isLocalMode
+			? MOCK_ORG_ID
+			: session?.session?.activeOrganizationId;
 
 	const switchOrganization = useCallback(
 		async (organizationId: string) => {

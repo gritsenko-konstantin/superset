@@ -50,6 +50,7 @@ const service = new ChatRuntimeService({
 	headers: async (): Promise<Record<string, string>> => {
 		const { token } = await loadToken();
 		if (token) return { Authorization: `Bearer ${token}` };
+	console.warn("[ChatRuntimeService] No auth token available — chat calls to the cloud API will fail. This is expected in local mode.");
 		return {};
 	},
 	apiUrl: env.NEXT_PUBLIC_API_URL,

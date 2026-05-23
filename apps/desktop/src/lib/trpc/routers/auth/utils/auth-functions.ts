@@ -11,6 +11,7 @@ interface StoredAuth {
 }
 
 export const TOKEN_FILE = join(SUPERSET_HOME_DIR, "auth-token.enc");
+export const LOCAL_MODE_FILE = join(SUPERSET_HOME_DIR, "local-mode");
 export const stateStore = new Map<string, number>();
 
 /**
@@ -92,4 +93,40 @@ export function parseAuthDeepLink(
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * Check if local/offline mode is active.
+ * Local mode is activated by the presence of a marker file.
+ */
+export async function isLocalMode(): Promise<boolean> {
+	try {
+		await fs.access(LOCAL_MODE_FILE);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Enable local/offline mode by creating the marker file.
+ * Clears any stored cloud auth token since we're going offline.
+ */
+export async function enableLocalMode(): Promise<void> {
+	await fs.writeFile(LOCAL_MODE_FILE, "");
+	// Clear cloud token if present — local mode is a full replacement
+	try {
+		await fs.unlink(TOKEN_FILE);
+	} catch {}
+	authEvents.emit("token-cleared");
+}
+
+/**
+ * Disable local/offline mode by removing the marker file.
+ * User will need to sign in again via OAuth.
+ */
+export async function disableLocalMode(): Promise<void> {
+	try {
+		await fs.unlink(LOCAL_MODE_FILE);
+	} catch {}
 }

@@ -6,18 +6,27 @@ import {
 } from "main/lib/host-service-coordinator";
 import { z } from "zod";
 import { publicProcedure, router } from "../..";
-import { loadToken } from "../auth/utils/auth-functions";
+import { isLocalMode, loadToken } from "../auth/utils/auth-functions";
 
 const orgInput = z.object({ organizationId: z.string() });
+
+const requireTokenOrLocalMode = async () => {
+	const { token } = await loadToken();
+	if (!token) {
+		throw new Error(
+			(await isLocalMode())
+				? "Cloud host-service not available in local mode"
+				: "No auth token available — user must be logged in",
+		);
+	}
+	return token;
+};
 
 export const createHostServiceCoordinatorRouter = () => {
 	return router({
 		start: publicProcedure.input(orgInput).mutation(async ({ input }) => {
 			const coordinator = getHostServiceCoordinator();
-			const { token } = await loadToken();
-			if (!token) {
-				throw new Error("No auth token available — user must be logged in");
-			}
+			const token = await requireTokenOrLocalMode();
 			return coordinator.start(input.organizationId, {
 				authToken: token,
 				cloudApiUrl: env.NEXT_PUBLIC_API_URL,
@@ -36,10 +45,7 @@ export const createHostServiceCoordinatorRouter = () => {
 
 		restart: publicProcedure.input(orgInput).mutation(async ({ input }) => {
 			const coordinator = getHostServiceCoordinator();
-			const { token } = await loadToken();
-			if (!token) {
-				throw new Error("No auth token available — user must be logged in");
-			}
+			const token = await requireTokenOrLocalMode();
 			return coordinator.restart(input.organizationId, {
 				authToken: token,
 				cloudApiUrl: env.NEXT_PUBLIC_API_URL,
@@ -48,10 +54,7 @@ export const createHostServiceCoordinatorRouter = () => {
 
 		reset: publicProcedure.input(orgInput).mutation(async ({ input }) => {
 			const coordinator = getHostServiceCoordinator();
-			const { token } = await loadToken();
-			if (!token) {
-				throw new Error("No auth token available — user must be logged in");
-			}
+			const token = await requireTokenOrLocalMode();
 			return coordinator.reset(input.organizationId, {
 				authToken: token,
 				cloudApiUrl: env.NEXT_PUBLIC_API_URL,
